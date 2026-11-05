@@ -1,0 +1,51 @@
+{
+  "properties": {
+    "description": "part 3 / A - pipetree, the package",
+    "parameters": {
+      "faults": {
+        "type": "string",
+        "defaultValue": ""
+      },
+      "init": {
+        "type": "string",
+        "defaultValue": "false"
+      }
+    },
+    "activities": [
+      {
+        "name": "run_pipeline",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "typeProperties": {
+          "notebookId": "84a78f95-f5f6-4fdf-8104-04e2f66c6201",
+          "workspaceId": "2ce2ff23-a81c-45c2-be0f-9ff599c6eff0",
+          "parameters": {
+            "select": {
+              "value": "",
+              "type": "string"
+            },
+            "faults": {
+              "value": "@pipeline().parameters.faults",
+              "type": "Expression"
+            },
+            "init": {
+              "value": "@pipeline().parameters.init",
+              "type": "Expression"
+            },
+            "max_workers": {
+              "value": "4",
+              "type": "string"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
