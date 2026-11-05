@@ -63,8 +63,9 @@ def notebook_activity(
             "workspaceId": workspace_id,
             "parameters": {
                 "select": {"value": select, "type": "string"},
-                "faults": {"value": "@pipeline().parameters.faults", "type": "Expression"},
-                "init": {"value": "@pipeline().parameters.init", "type": "Expression"},
+                # an expression sits INSIDE the parameter's value; a bare Expression object is rejected
+                "faults": {"value": {"value": "@pipeline().parameters.faults", "type": "Expression"}, "type": "string"},
+                "init": {"value": {"value": "@pipeline().parameters.init", "type": "Expression"}, "type": "string"},
                 "max_workers": {"value": "1" if select else "4", "type": "string"},
             },
         },
@@ -197,12 +198,63 @@ def run(fab: Fabric, variant: str, faults: str, init: str) -> int:
     return 0 if job["status"] == "Completed" else 1
 
 
+REPORT_NOTEBOOK = "pipetree_runlog_dump"
+REPORT_CELLS = [
+    (
+        "code",
+        """# dump pipetree's run log of the attached lakehouse to Files/runlog.json
+import json
+rows = [r.asDict() for r in spark.table("_meta.pipeline_run_log").orderBy("started_at").collect()]
+with open("/lakehouse/default/Files/runlog.json", "w") as f:
+    json.dump(rows, f, default=str, indent=1)
+print(len(rows), "rows")
+""",
+        {},
+    )
+]
+
+
+def report(fab: Fabric) -> int:
+    """Run a one-cell notebook that writes `_meta.pipeline_run_log` to Files/runlog.json, download it."""
+    import notebook_cells
+
+    lake = fab.find("lakehouses", LAKEHOUSE)
+    if lake is None:
+        print("lakehouse not found: deploy first", file=sys.stderr)
+        return 2
+    saved = notebook_cells.CELLS
+    notebook_cells.CELLS = REPORT_CELLS
+    try:
+        nb_doc = build_notebook(lake["id"], LAKEHOUSE, fab.ws)
+    finally:
+        notebook_cells.CELLS = saved
+    nb = fab.upsert_item("notebooks", REPORT_NOTEBOOK, definition("notebook-content.ipynb", json.dumps(nb_doc, indent=1), "ipynb"))
+    job = fab.run_job(nb["id"], "RunNotebook")
+    if job["status"] != "Completed":
+        print(f"dump notebook {job['status']}: {job.get('failureReason')}", file=sys.stderr)
+        return 1
+    from fabric import ONELAKE, STORAGE_RESOURCE, http
+
+    r = http("GET", f"{ONELAKE}/{fab.ws}/{lake['id']}/Files/runlog.json", fab.tokens(STORAGE_RESOURCE))
+    if r.status != 200:
+        print(f"download failed: HTTP {r.status}", file=sys.stderr)
+        return 1
+    rows = json.loads(r.body)
+    out = ROOT / "runlog.json"
+    out.write_text(json.dumps(rows, indent=1) + "\n")
+    print(f"{len(rows)} rows -> {out}")
+    for row in rows:
+        print(f"  {row.get('_execution_id')}  {row.get('table_fqn', ''):28s} {row.get('status', ''):18s} attempts={row.get('attempts')} {row.get('duration_ms')}ms  {str(row.get('error_message') or '')[:40]}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--workspace", required=True, help="Fabric workspace id")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("deploy", parents=[common])
+    sub.add_parser("report", parents=[common])
     r = sub.add_parser("run", parents=[common])
     r.add_argument("variant", choices=("A", "B"))
     r.add_argument("--faults", default="", help="JSON, table -> fault spec")
@@ -212,6 +264,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "deploy":
         deploy(fab)
         return 0
+    if a.cmd == "report":
+        return report(fab)
     return run(fab, a.variant, a.faults, a.init)
 
 

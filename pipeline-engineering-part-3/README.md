@@ -32,7 +32,9 @@ uv run --with "pipetree-meta==0.1.1" python deploy/deploy.py run B --workspace $
 creates the notebook `pipetree_run_pipeline` with that lakehouse attached, and creates (or
 updates) the two data pipelines. `run` starts one and waits, then prints every activity
 run with its duration. Tables land in `bronze`, `silver`, `gold` (and the run log in `_meta`)
-of the lakehouse.
+of the lakehouse. `report` dumps `_meta.pipeline_run_log` to `runlog.json` through a one-cell
+notebook (the lakehouse has no API for table data); the committed `runlog.json` is the one
+behind the post's numbers.
 
 ## The failure scenario of part 2
 

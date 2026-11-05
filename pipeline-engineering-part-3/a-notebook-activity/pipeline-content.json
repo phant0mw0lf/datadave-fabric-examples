@@ -32,12 +32,18 @@
               "type": "string"
             },
             "faults": {
-              "value": "@pipeline().parameters.faults",
-              "type": "Expression"
+              "value": {
+                "value": "@pipeline().parameters.faults",
+                "type": "Expression"
+              },
+              "type": "string"
             },
             "init": {
-              "value": "@pipeline().parameters.init",
-              "type": "Expression"
+              "value": {
+                "value": "@pipeline().parameters.init",
+                "type": "Expression"
+              },
+              "type": "string"
             },
             "max_workers": {
               "value": "4",
