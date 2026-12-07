@@ -1,0 +1,17 @@
+# The live change: add these two blocks to pipeline.yaml
+# (under the existing `systems:` and `bronze: tables:` keys),
+# then replace notebooks/gold/fact_sales.py with after/fact_sales.py.
+
+systems:
+  shop_products:
+    type: parquet
+    path: data/products.parquet
+
+bronze:
+  tables:
+    products:
+      source:
+        system: shop_products
+        object: products
+      business_key: [product_id]
+      strategy: scd1

@@ -1,0 +1,4 @@
+demo/data/products.parquet
+spark-warehouse/
+metastore_db/
+derby.log
